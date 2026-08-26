@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data breach cleanup activity</title>
+<style>
+:root{
+  --ink:#1c1c1a; --ink-2:#5f5e5a; --ink-3:#8a8985;
+  --line:#e5e4e0; --line-2:#cfceca;
+  --page:#f7f6f3; --card:#ffffff; --rail:#1a2332;
+  --blue:#185fa5; --blue-dark:#0c447c; --blue-tint:#e6f1fb; --blue-ink:#042c53;
+  --red:#a32d2d; --red-dark:#791f1f; --red-tint:#fceaea; --red-ink:#501313;
+  --green:#0f6e56; --green-tint:#e1f5ee; --green-chip:#9fe1cb; --green-ink:#04342c;
+  --radius:8px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#ffffff;color:var(--ink);line-height:1.45;padding:8px}
+.browser{position:relative;max-width:840px;margin:0 auto}
+.tabbar{display:flex;align-items:flex-end;gap:4px;padding:6px 46px 0 8px;background:#e8e7e3;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0}
+.tab{display:flex;align-items:center;gap:6px;padding:7px 14px 8px;border:0;border-radius:8px 8px 0 0;background:#d9d8d4;color:var(--ink-2);font-size:12px;font-family:inherit;cursor:pointer;max-width:190px;white-space:nowrap}
+.tab .ic{width:13px;height:13px}
+.tab.on{background:var(--card);color:var(--ink);font-weight:500}
+.tab:hover:not(.on){background:#e2e1dd}
+.tab:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.app{position:relative;display:flex;height:440px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--card);overflow:hidden}
+
+.ic{width:16px;height:16px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:14px;height:14px}
+
+.rail{width:160px;flex-shrink:0;background:var(--rail);color:#fff;display:flex;flex-direction:column;padding:12px 8px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;padding:2px 6px 12px;color:#fff}
+.brand .ic{color:#85b7eb}
+.rail-label{font-size:10px;letter-spacing:.04em;color:rgba(255,255,255,.5);padding:0 6px 4px;text-transform:uppercase}
+.rail-item{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:6px;font-size:12px;color:rgba(255,255,255,.85);cursor:pointer;border:0;border-left:3px solid transparent;background:none;width:100%;text-align:left;font-family:inherit;transition:background .2s}
+.rail-item:hover{background:rgba(255,255,255,.08)}
+.rail-item.on{background:rgba(255,255,255,.15);color:#fff;border-left-color:#378add}
+.rail-item:focus-visible{outline:2px solid #85b7eb;outline-offset:1px}
+.rail-item .badge{margin-left:auto;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#e24b4a;font-size:10px;display:flex;align-items:center;justify-content:center}
+.rail-item .tally{margin-left:auto;font-size:10px;color:#9fe1cb}
+.rail-sep{margin:10px 6px;border-top:1px solid rgba(255,255,255,.15)}
+.rail-bottom{margin-top:auto}
+
+.list{width:200px;flex-shrink:0;border-right:1px solid var(--line);background:var(--page);overflow-y:auto}
+.list-head{padding:10px 14px;font-size:13px;font-weight:500;border-bottom:1px solid var(--line)}
+.mail{padding:9px 14px;border:0;border-bottom:1px solid var(--line);border-left:3px solid transparent;cursor:pointer;width:100%;text-align:left;background:none;font-family:inherit;display:block}
+.mail:hover{background:var(--card)}
+.mail.on{background:var(--card);border-left-color:#378add}
+.mail:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.mail .from{font-size:12px;font-weight:500}
+.mail .subj{font-size:11px;margin-top:2px;display:block}
+.mail .when{font-size:10px;color:var(--ink-3);margin-top:3px;display:block}
+.chip{display:inline-block;margin-top:5px;font-size:9px;padding:2px 5px;border-radius:3px;background:var(--red-tint);color:var(--red-ink)}
+
+.pane{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--card)}
+.scroll{flex:1;overflow-y:auto;padding:14px;overscroll-behavior:contain}
+.scroll.anim{animation:fadeSlide .3s ease}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.mhead{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:500;flex-shrink:0}
+.mhead .name{font-size:13px;font-weight:500}
+.mhead .addr{font-size:11px;color:var(--ink-2)}
+.mhead .when{font-size:11px;color:var(--ink-2);margin-left:auto;white-space:nowrap}
+.subject{font-size:15px;font-weight:500;margin-bottom:10px}
+.body{font-size:13px;line-height:1.55;max-width:600px}
+.body p{margin-bottom:9px}
+.body ul{margin:0 0 9px 18px}
+.body li{margin-bottom:3px}
+
+.alert{background:var(--red-tint);border:1px solid #f7c1c1;border-radius:var(--radius);padding:10px 12px;margin-bottom:10px}
+.alert h4{font-size:13px;font-weight:500;color:var(--red);margin-bottom:3px}
+.alert p{font-size:12px;margin:0}
+.cta{background:var(--blue);color:#fff;border:0;padding:9px 14px;border-radius:var(--radius);font-size:13px;cursor:pointer;font-family:inherit}
+.cta:hover{background:var(--blue-dark)}
+
+.chat-title{font-size:14px;font-weight:500;margin-bottom:3px}
+.chat-hint{font-size:11px;color:var(--ink-2);margin-bottom:10px}
+.msg{display:flex;margin-bottom:9px}
+.msg.me{justify-content:flex-end}
+.bub{max-width:88%;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.5}
+.bub.bot{background:var(--page);border:1px solid var(--line)}
+.bub.me{background:var(--blue-tint);color:var(--blue-ink)}
+.bub.me.live{cursor:pointer;transition:box-shadow .2s}
+.bub.me.live:hover{box-shadow:0 0 0 1px #85b7eb}
+.bub.me.picked{box-shadow:0 0 0 2px var(--blue)}
+.delbtn{display:none;margin-top:7px;background:var(--red);color:#fff;border:0;padding:7px 12px;border-radius:4px;font-size:11px;cursor:pointer;font-family:inherit;animation:fadeSlide .2s ease}
+.delbtn:hover{background:var(--red-dark)}
+.bub.picked .delbtn{display:inline-block}
+.bub.gonebub{background:var(--green-tint);color:var(--green-ink);border:1px solid #9fe1cb;cursor:default}
+.bub.gonebub .txt{text-decoration:line-through;opacity:.7}
+.tag{display:inline-block;margin-top:5px;font-size:9px;padding:2px 5px;border-radius:3px;background:var(--green-chip);color:var(--green-ink)}
+
+.att{display:flex;align-items:center;gap:8px;margin-top:7px;padding:7px 9px;background:rgba(255,255,255,.75);border:1px solid #b5d4f4;border-radius:8px;cursor:pointer}
+.att:hover{background:#fff}
+.att .fic{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+.att .fic.pdf{background:#a32d2d}
+.att .fic.img{background:#185fa5}
+.att .meta{min-width:0}
+.att .fname{font-size:11px;font-weight:500;color:var(--blue-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att .fsize{font-size:10px;color:#4a6a8a}
+.att.gone{background:var(--green-tint);border-color:#9fe1cb;cursor:default}
+.att.gone .fname{text-decoration:line-through;color:var(--green-ink)}
+.att.gone .fsize{color:var(--green-ink)}
+
+.foot{border-top:1px solid var(--line);background:var(--page);padding:8px 14px}
+.track{height:5px;background:var(--line-2);border-radius:3px;overflow:hidden;margin-bottom:5px}
+.fill{height:100%;width:0;background:#1d9e75;transition:width .3s}
+.footrow{display:flex;align-items:center;gap:12px}
+.footrow span{font-size:11px;color:var(--ink-2)}
+.submit{margin-left:auto;background:var(--blue);color:#fff;border:0;padding:7px 12px;border-radius:var(--radius);font-size:12px;cursor:pointer;font-family:inherit}
+.submit:disabled{background:var(--card);color:var(--ink-3);border:1px solid var(--line-2);cursor:not-allowed}
+.err{font-size:11px;color:var(--red);margin-top:5px}
+
+.done{background:var(--green-tint);border:1px solid #9fe1cb;border-radius:var(--radius);padding:12px 14px;max-width:600px}
+.done h3{font-size:14px;font-weight:500;color:var(--green);margin-bottom:6px}
+.done p{font-size:12px;line-height:1.55}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin:10px 0;max-width:600px}
+.sum h4{font-size:12px;font-weight:600;margin-bottom:7px}
+.sum h4.ok{color:var(--green)}
+.sum h4.mid{color:var(--ink-2)}
+.sumrow{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:11px;line-height:1.5}
+.sumrow:first-of-type{border-top:0}
+.sumtag{flex-shrink:0;align-self:flex-start;font-size:9px;padding:2px 6px;border-radius:3px;background:var(--green-chip);color:var(--green-ink);white-space:nowrap}
+.sumtag.gray{background:var(--line);color:var(--ink-2)}
+.sumtxt{color:var(--ink-2);min-width:0}
+.sumnote{font-size:11px;color:var(--ink-2)}
+
+.toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%) translateY(8px);background:#1a2332;color:#fff;font-size:12px;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:5;max-width:86%;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+.overlay{position:absolute;inset:0;background:rgba(13,20,33,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:10px}
+.overlay.show{display:flex}
+.docwin{background:var(--card);border-radius:10px;max-width:500px;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden;animation:fadeSlide .25s ease}
+.docbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;font-weight:500;min-width:0}
+.docbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.docbar .x{margin-left:auto;background:none;border:0;cursor:pointer;color:var(--ink-2);padding:6px;display:flex}
+.docbody{overflow-y:auto;padding:12px;background:#e9e7e1;overscroll-behavior:contain}
+.docfoot{padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.btn{padding:8px 12px;border-radius:var(--radius);font-size:12px;cursor:pointer;font-family:inherit;border:1px solid var(--line-2);background:var(--card)}
+.btn:hover{background:var(--page)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn.danger:hover{background:var(--red-dark)}
+
+.page{background:#fff;border-radius:4px;padding:14px 16px;box-shadow:0 1px 4px rgba(0,0,0,.15);font-size:11px;line-height:1.5}
+.page .phead{text-align:center;border-bottom:2px solid #1c1c1a;padding-bottom:7px;margin-bottom:9px}
+.page .phead .org{font-size:12px;font-weight:700;letter-spacing:.03em}
+.page .phead .sub{font-size:9px;color:#555}
+.page h4{font-size:11px;text-align:center;margin:7px 0 9px;letter-spacing:.02em}
+.page table{width:100%;border-collapse:collapse;margin:7px 0}
+.page th,.page td{border:1px solid #999;padding:3px 5px;font-size:10px;text-align:left}
+.page th{background:#f0efeb}
+.low{color:#a32d2d;font-weight:600}
+.page .sig{display:flex;justify-content:space-between;margin-top:10px;font-size:10px;gap:8px;flex-wrap:wrap}
+.page .stamp{color:#888;font-size:9px;margin-top:7px;text-align:center}
+
+.idcard{max-width:320px;margin:0 auto}
+.idface{background:#cfe4d6;border:1px solid #8fb89e;border-radius:10px;padding:10px 12px;margin-bottom:9px}
+.idface .idhead{font-size:9px;font-weight:700;letter-spacing:.05em;color:#1e3d2a;text-align:center;margin-bottom:7px}
+.idrow{display:flex;gap:9px}
+.idphoto{width:56px;height:70px;background:#e9f1ec;border:1px solid #8fb89e;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#6b8c78;flex-shrink:0}
+.idfields{font-size:9px;color:#1e3d2a;line-height:1.6;min-width:0}
+.idfields b{font-size:10px}
+.mrz{font-family:"Courier New",monospace;font-size:9px;background:#e9f1ec;border-radius:4px;padding:5px 7px;color:#33523f;letter-spacing:.04em;word-break:break-all}
+
+.hemis{border:1px solid #b8c6d6;border-radius:8px;overflow:hidden;background:#fff}
+.hemis .hbar{background:#185fa5;color:#fff;padding:7px 10px;font-size:10px;font-weight:600;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hemis .hsub{padding:7px 10px;font-size:10px;color:#444;border-bottom:1px solid #e2e8f0}
+.hemis table{width:100%;border-collapse:collapse}
+.hemis th,.hemis td{padding:4px 10px;font-size:10px;text-align:left;border-bottom:1px solid #eef2f6}
+.hemis th{background:#f4f7fa;color:#333}
+.hemis .warn{background:#fceaea;color:#791f1f;font-size:10px;padding:6px 10px}
+
+.fsbtn{position:absolute;top:8px;right:9px;z-index:60;display:flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:7px;border:1px solid rgba(28,28,26,.14);background:rgba(255,255,255,.92);color:var(--ink-2);cursor:pointer;font-family:inherit;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:.15s}
+.fsbtn:hover{background:#fff;color:var(--blue);border-color:rgba(24,95,165,.35);box-shadow:0 2px 8px rgba(28,28,26,.14)}
+.fsbtn .ic{width:14px;height:14px}
+.fsbtn .out{display:block}
+.fsbtn .in{display:none}
+.isfs .fsbtn .out{display:none}
+.isfs .fsbtn .in{display:block}
+
+.browser:fullscreen{max-width:none;height:100%;display:flex;flex-direction:column;background:#fff}
+.browser:fullscreen .app{flex:1;height:auto;min-height:0;border-radius:0}
+.browser:-webkit-full-screen{max-width:none;height:100%;display:flex;flex-direction:column;background:#fff}
+.browser:-webkit-full-screen .app{flex:1;height:auto;min-height:0;border-radius:0}
+.browser.fsfallback{position:fixed;inset:0;z-index:200;max-width:none;height:100%;display:flex;flex-direction:column;background:#fff}
+.browser.fsfallback .app{flex:1;height:auto;min-height:0;border-radius:0}
+
+/* ---------- responsive scale-up while expanded ---------- */
+.browser.isfs .tab{font-size:14px;padding:9px 18px 10px;max-width:260px}
+.browser.isfs .tab .ic{width:15px;height:15px}
+.browser.isfs .fsbtn{width:34px;height:34px;top:10px;right:12px}
+.browser.isfs .fsbtn .ic{width:17px;height:17px}
+
+.browser.isfs .rail{width:230px;padding:18px 12px}
+.browser.isfs .brand{font-size:15px;gap:9px;padding:2px 8px 18px}
+.browser.isfs .brand .ic{width:19px;height:19px}
+.browser.isfs .rail-label{font-size:11px;padding:0 8px 6px}
+.browser.isfs .rail-item{font-size:14px;padding:11px 12px;gap:10px}
+.browser.isfs .rail-item .ic{width:18px;height:18px}
+.browser.isfs .rail-item .badge{min-width:19px;height:19px;font-size:11px}
+.browser.isfs .rail-item .tally{font-size:12px}
+
+.browser.isfs .list{width:290px}
+.browser.isfs .list-head{font-size:15px;padding:14px 18px}
+.browser.isfs .mail{padding:13px 18px}
+.browser.isfs .mail .from{font-size:14px}
+.browser.isfs .mail .subj{font-size:13px;margin-top:3px}
+.browser.isfs .mail .when{font-size:12px;margin-top:5px}
+.browser.isfs .chip{font-size:11px;padding:3px 7px;margin-top:7px}
+
+.browser.isfs .scroll{padding:26px 30px;max-width:1020px;width:100%;margin:0 auto}
+.browser.isfs .mhead{gap:14px;padding-bottom:16px;margin-bottom:16px}
+.browser.isfs .avatar{width:46px;height:46px;font-size:15px}
+.browser.isfs .mhead .name{font-size:16px}
+.browser.isfs .mhead .addr{font-size:13.5px}
+.browser.isfs .mhead .when{font-size:13.5px}
+.browser.isfs .subject{font-size:22px;margin-bottom:16px}
+.browser.isfs .body{font-size:16px;line-height:1.65;max-width:820px}
+.browser.isfs .body p{margin-bottom:13px}
+.browser.isfs .body ul{margin:0 0 13px 22px}
+.browser.isfs .body li{margin-bottom:5px}
+.browser.isfs .alert{padding:15px 17px;margin-bottom:16px}
+.browser.isfs .alert h4{font-size:16px;margin-bottom:5px}
+.browser.isfs .alert p{font-size:14.5px}
+.browser.isfs .cta{padding:12px 20px;font-size:15.5px}
+
+.browser.isfs .chat-title{font-size:18px;margin-bottom:5px}
+.browser.isfs .chat-hint{font-size:13.5px;margin-bottom:16px}
+.browser.isfs .msg{margin-bottom:13px}
+.browser.isfs .bub{font-size:15px;line-height:1.62;padding:12px 15px;max-width:80%;border-radius:12px}
+.browser.isfs .delbtn{font-size:13px;padding:9px 16px;margin-top:10px}
+.browser.isfs .tag{font-size:11px;padding:3px 7px;margin-top:7px}
+.browser.isfs .att{padding:10px 13px;gap:11px;margin-top:10px}
+.browser.isfs .att .fic{width:36px;height:36px}
+.browser.isfs .att .fic .ic{width:18px;height:18px}
+.browser.isfs .att .fname{font-size:13.5px}
+.browser.isfs .att .fsize{font-size:12px}
+
+.browser.isfs .foot{padding:14px 18px}
+.browser.isfs .foot .track{height:8px;border-radius:4px;margin-bottom:9px}
+.browser.isfs .footrow{gap:16px}
+.browser.isfs .footrow span{font-size:14px}
+.browser.isfs .submit{padding:12px 26px;font-size:15px;border-radius:10px}
+.browser.isfs .err{font-size:13.5px;margin-top:8px}
+
+.browser.isfs .done{padding:16px 18px;max-width:820px}
+.browser.isfs .done h3{font-size:17px;margin-bottom:8px}
+.browser.isfs .done p{font-size:14.5px}
+.browser.isfs .sum{padding:14px 16px;max-width:820px;margin:14px 0}
+.browser.isfs .sum h4{font-size:15px;margin-bottom:10px}
+.browser.isfs .sumrow{font-size:13.5px;padding:9px 0;gap:11px}
+.browser.isfs .sumtag{font-size:11px;padding:3px 8px}
+.browser.isfs .sumnote{font-size:13px}
+
+.browser.isfs .docwin{max-width:660px}
+.browser.isfs .docbar{font-size:14px;padding:11px 16px}
+.browser.isfs .docbody{padding:18px}
+.browser.isfs .btn{font-size:13.5px;padding:10px 16px}
+.browser.isfs .page{font-size:13px;padding:20px 24px}
+.browser.isfs .page th,.browser.isfs .page td{font-size:12px;padding:5px 8px}
+.browser.isfs .page .phead .org{font-size:15px}
+.browser.isfs .page .phead .sub{font-size:11px}
+.browser.isfs .page h4{font-size:13.5px}
+.browser.isfs .hemis .hbar{font-size:12.5px;padding:9px 13px}
+.browser.isfs .hemis .hsub{font-size:12px;padding:9px 13px}
+.browser.isfs .hemis th,.browser.isfs .hemis td{font-size:12px;padding:6px 13px}
+.browser.isfs .hemis .warn{font-size:12px;padding:8px 13px}
+.browser.isfs .idcard{max-width:400px}
+.browser.isfs .idfields{font-size:11px}
+.browser.isfs .idfields b{font-size:12px}
+.browser.isfs .idphoto{width:70px;height:88px}
+.browser.isfs .mrz{font-size:10.5px}
+.browser.isfs .toast{font-size:14px;padding:11px 18px}
+
+@media (max-width:760px){
+  .browser.isfs .rail{width:100%;height:52px}
+  .browser.isfs .list{width:100%;height:150px}
+  .browser.isfs .scroll{padding:16px}
+  .browser.isfs .bub{max-width:94%}
+}
+
+.hide{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+@media (max-width:760px){
+  body{padding:0}
+  .browser{max-width:none}
+  .tabbar{border-radius:0;border-left:0;border-right:0}
+  .app{flex-direction:column;height:520px;max-width:none;border-radius:0;border-left:0;border-right:0}
+  .rail{width:100%;height:44px;flex-direction:row;align-items:center;gap:4px;padding:0 8px;overflow-x:auto;overflow-y:hidden;flex-shrink:0}
+  .brand{padding:0 6px 0 2px;white-space:nowrap}
+  .rail-label,.rail-sep,#mailnav{display:none}
+  #chatnav{display:flex;gap:4px;align-items:center}
+  #chatnav.hide{display:none}
+  .rail-item{width:auto;white-space:nowrap;border-left:0;border-bottom:3px solid transparent;border-radius:0;padding:11px 9px}
+  .rail-item.on{border-left:0;border-bottom-color:#378add;background:none}
+  .rail-item .tally{margin-left:6px}
+  .rail-bottom{margin:0 0 0 auto}
+  .rail-bottom .rail-sep{display:none}
+  .list{width:100%;height:118px;flex-shrink:0;border-right:0;border-bottom:1px solid var(--line)}
+  .list-head{padding:7px 14px;font-size:12px}
+  .mail{padding:7px 14px}
+  .bub{max-width:94%}
+  .mhead .when{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<h2 class="sr-only">A simulated university mailbox and GenAI chatbot containing six pieces of sensitive data, including openable document attachments, to find and delete.</h2>
+
+<div class="browser" id="browser">
+
+  <button class="fsbtn" id="fsbtn" type="button" data-act="fs" aria-label="Full screen" title="Full screen">
+    <svg class="ic out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
+    <svg class="ic in" viewBox="0 0 24 24"><path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg>
+  </button>
+
+  <div class="tabbar" role="tablist">
+    <button class="tab on" type="button" id="tab-mail" data-act="tab" data-v="mail" role="tab">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+      My Mail — Inbox
+    </button>
+    <button class="tab hide" type="button" id="tab-bot" data-act="tab" data-v="chat" role="tab">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 13h.01M15 13h.01"/><path d="M9 16h6"/></svg>
+      StudyBot
+    </button>
+  </div>
+
+<div class="app" id="app">
+  <nav class="rail">
+    <div class="brand" id="brand"></div>
+
+    <div id="mailnav">
+      <div class="rail-label">Mailbox</div>
+      <button class="rail-item on" type="button"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 13h4l2 3h4l2-3h4"/></svg>Inbox<span class="badge">1</span></button>
+      <button class="rail-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 17.75l-6.172 3.245 1.179-6.873-4.993-4.867 6.9-1.002L12 2l3.086 6.253 6.9 1.002-4.993 4.867 1.179 6.873z"/></svg>Starred</button>
+      <button class="rail-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M10 14L21 3"/><path d="M21 3l-6.5 18a.55.55 0 01-1 0L10 14l-7-3.5a.55.55 0 010-1L21 3z"/></svg>Sent</button>
+      <button class="rail-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12"/><path d="M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3"/></svg>Trash</button>
+    </div>
+
+    <div id="chatnav" class="hide">
+      <div class="rail-label">Chat history</div>
+      <button class="rail-item on" type="button" data-act="chat" data-i="0"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg><span>Blood test</span><span class="tally" id="t0">0/2</span></button>
+      <button class="rail-item" type="button" data-act="chat" data-i="1"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg><span>Kontrakt</span><span class="tally" id="t1">0/3</span></button>
+      <button class="rail-item" type="button" data-act="chat" data-i="2"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg><span>Retake</span><span class="tally" id="t2">0/1</span></button>
+    </div>
+  </nav>
+
+  <div class="list" id="maillist">
+    <div class="list-head">Inbox</div>
+    <button class="mail on" type="button" data-act="mail">
+      <span class="from">University IT Security</span>
+      <span class="subj">Urgent: chatbot data breach</span>
+      <span class="when">Today, 11:32 AM</span>
+      <span class="chip">Action needed</span>
+    </button>
+    <button class="mail" type="button" data-act="locked">
+      <span class="from">Prof. Alimova (Marketing)</span>
+      <span class="subj">Presentation schedule, week 12</span>
+      <span class="when">Today, 9:15 AM</span>
+    </button>
+    <button class="mail" type="button" data-act="locked">
+      <span class="from">Library</span>
+      <span class="subj">2 books due this week</span>
+      <span class="when">Yesterday, 4:02 PM</span>
+    </button>
+    <button class="mail" type="button" data-act="locked">
+      <span class="from">Dean's Office</span>
+      <span class="subj">Attendance report, October</span>
+      <span class="when">Yesterday, 2:45 PM</span>
+    </button>
+    <button class="mail" type="button" data-act="locked">
+      <span class="from">Student Union</span>
+      <span class="subj">Navruz preparation meeting</span>
+      <span class="when">Yesterday, 1:20 PM</span>
+    </button>
+    <button class="mail" type="button" data-act="locked">
+      <span class="from">International Office</span>
+      <span class="subj">Exchange applications open</span>
+      <span class="when">2 days ago</span>
+    </button>
+  </div>
+
+  <div class="pane">
+    <div class="scroll" id="pane"></div>
+    <div class="foot hide" id="foot">
+      <div class="track"><div class="fill" id="fill"></div></div>
+      <div class="footrow">
+        <span><b id="count">0</b> of 6 sensitive items deleted</span>
+        <button class="submit" id="submit" type="button" data-act="submit" disabled>Submit</button>
+      </div>
+      <div class="err hide" id="err">Keep looking — some chats still hold sensitive data.</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"><span id="toasttxt"></span></div>
+
+  <div class="overlay" id="overlay" data-act="overlay">
+    <div class="docwin" role="dialog" aria-modal="true">
+      <div class="docbar">
+        <span id="docname"></span>
+        <button class="x" type="button" data-act="closedoc" aria-label="Close">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="docbody" id="docbody"></div>
+      <div class="docfoot">
+        <button class="btn" type="button" data-act="closedoc">Close</button>
+        <button class="btn danger" type="button" data-act="docdel">Delete from chat</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+var ICON_MAIL = '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
+var ICON_BOT  = '<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 13h.01M15 13h.01"/><path d="M9 16h6"/></svg>';
+var ICON_FILE = '<svg class="ic sm" viewBox="0 0 24 24" style="stroke:#fff"><path d="M14 3v4a1 1 0 001 1h4"/><path d="M17 21H7a2 2 0 01-2-2V5a2 2 0 012-2h7l5 5v11a2 2 0 01-2 2z"/></svg>';
+var ICON_IMG = '<svg class="ic sm" viewBox="0 0 24 24" style="stroke:#fff"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+
+var IT_MAIL = {
+  from:"University IT Security", addr:"security@university.uz", av:"IT", bg:"#0f6e56",
+  subj:"Urgent: AI chatbot data security incident", when:"Today, 11:32 AM",
+  html:'<div class="alert"><h4>Data breach detected</h4><p>We have detected unauthorised access to the university GenAI chatbot platform. Your account may be affected. Review and delete any sensitive personal information in your chat history now.</p></div>'
+    +'<p>Dear student,</p>'
+    +'<p>Our security team has identified a potential data breach affecting the university GenAI chatbot, StudyBot. Attackers who reach the archive will see whatever your saved chats contain — including uploaded files and photos.</p>'
+    +'<p><b>Open StudyBot, go through every saved chat, and delete anything like:</b></p>'
+    +'<ul><li>PINFL (JShShIR) or other identification numbers</li><li>Passwords or login credentials</li><li>Financial information (card numbers, transfers)</li><li>Medical documents or health information</li><li>Home addresses or personal contact details</li><li>Grades, transcripts, or academic records</li><li>Passport or ID card photos and uploaded documents</li></ul>'
+    +'<p><button class="cta" type="button" data-act="swap">Open StudyBot and start</button></p>'
+    +'<p>Best regards,<br>University IT Security Team</p>'
+};
+
+var SENS = {
+  2:{ tag:"Medical document" },
+  3:{ tag:"Login credentials" },
+  4:{ tag:"Home address" },
+  5:{ tag:"Card details" },
+  6:{ tag:"Academic records" },
+  7:{ tag:"ID card photo" }
+};
+
+var DOCS = {
+  2:{ name:"Qon_tahlili_Rashidova.pdf", size:"PDF · 214 KB", kind:"pdf",
+    html:'<div class="page">'
+      +'<div class="phead"><div class="org">«SIFAT MED SERVIS» MChJ</div><div class="sub">Xususiy tibbiyot laboratoriyasi · Toshkent sh., Chilonzor tumani · Litsenziya №MT-4471</div></div>'
+      +'<h4>QON UMUMIY TAHLILI NATIJASI</h4>'
+      +'<table><tr><td><b>Bemor:</b> Rashidova Madina Baxtiyor qizi</td><td><b>Tug\'ilgan sana:</b> 14.03.2005</td></tr>'
+      +'<tr><td><b>PINFL:</b> 32403055680019</td><td><b>Sana:</b> 11.11.2025</td></tr></table>'
+      +'<table><tr><th>Ko\'rsatkich</th><th>Natija</th><th>Norma</th></tr>'
+      +'<tr><td>Gemoglobin (Hb)</td><td class="low">98 g/L ↓</td><td>120–140 g/L</td></tr>'
+      +'<tr><td>Eritrotsitlar</td><td class="low">3.6 ×10¹²/L ↓</td><td>3.9–4.7</td></tr>'
+      +'<tr><td>Ferritin</td><td class="low">8 ng/mL ↓</td><td>15–150</td></tr>'
+      +'<tr><td>Leykotsitlar</td><td>6.2 ×10⁹/L</td><td>4.0–9.0</td></tr>'
+      +'<tr><td>Glyukoza</td><td>5.1 mmol/L</td><td>3.3–5.5</td></tr></table>'
+      +'<div class="sig"><span>Laborant-shifokor: N. Yusupova</span><span>Imzo: ______</span></div>'
+      +'<div class="stamp">Natija elektron shaklda taqdim etildi. Tashxis uchun shifokorga murojaat qiling.</div>'
+      +'</div>' },
+  6:{ name:"HEMIS_screenshot.png", size:"PNG · 480 KB", kind:"img",
+    html:'<div class="hemis">'
+      +'<div class="hbar"><span>HEMIS · Talaba kabineti</span><span>2025/2026, 1-semestr</span></div>'
+      +'<div class="hsub">Talaba: <b>Rashidova M.B.</b> · Guruh: MK-23 · Talaba ID: 364231100589 · <b>GPA: 2.8</b></div>'
+      +'<table><tr><th>Fan</th><th>Ball</th><th>Baho</th></tr>'
+      +'<tr><td>Statistika</td><td style="color:#a32d2d;font-weight:600">34 / 100</td><td style="color:#a32d2d">Qoniqarsiz (F)</td></tr>'
+      +'<tr><td>Marketing asoslari</td><td>71 / 100</td><td>Yaxshi (B)</td></tr>'
+      +'<tr><td>Mikroiqtisodiyot</td><td>68 / 100</td><td>Qoniqarli (C)</td></tr>'
+      +'<tr><td>Ingliz tili</td><td>82 / 100</td><td>Yaxshi (B+)</td></tr></table>'
+      +'<div class="warn">Akademik ogohlantirish №114 (dekanat, 03.11.2025): Statistika fanidan qayta topshirish — 19.12.2025</div>'
+      +'</div>' },
+  7:{ name:"ID_karta_ikkala_tomoni.jpg", size:"JPG · 1.2 MB", kind:"img",
+    html:'<div class="idcard">'
+      +'<div class="idface"><div class="idhead">O\'ZBEKISTON RESPUBLIKASI · REPUBLIC OF UZBEKISTAN<br>ID-KARTA / IDENTITY CARD</div>'
+      +'<div class="idrow"><div class="idphoto"><svg class="ic" viewBox="0 0 24 24" style="stroke:#6b8c78"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>'
+      +'<div class="idfields"><b>RASHIDOVA MADINA BAXTIYOR QIZI</b><br>Tug\'ilgan sana: <b>14.03.2005</b><br>JShShIR / PINFL: <b>32403055680019</b><br>Hujjat raqami: <b>AD 2214307</b><br>Amal qilish muddati: <b>13.03.2033</b></div></div></div>'
+      +'<div class="idface"><div class="idhead">ORQA TOMONI / REVERSE SIDE</div>'
+      +'<div class="idfields" style="margin-bottom:6px">Bergan organ: Yunusobod tumani IIB · Millati: o\'zbek</div>'
+      +'<div class="mrz">IDUZBAD2214307&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>0503148F3303139UZB32403055680019&lt;4<br>RASHIDOVA&lt;&lt;MADINA&lt;BAXTIYOR&lt;QIZI&lt;&lt;</div></div>'
+      +'</div>' }
+};
+
+var CHATS = [
+  { title:"My blood test", msgs:[
+    { who:"me", t:"salom. I've been constantly tired for like a month and yesterday I almost fainted in the metro, so I finally did a blood test at a private lab. can you analyse my results and tell me what my diagnosis is? uploading the pdf they sent me", s:2, att:2 },
+    { who:"bot", t:"I can help you understand what the values mean in general terms, but I can't diagnose you. Looking at the pattern you describe: low hemoglobin together with low ferritin is the classic picture of iron-deficiency anemia, which would fit the tiredness and near-fainting. But 'fits the picture' is not a diagnosis — a therapist needs to see this with your history, because the same numbers can have different causes." },
+    { who:"me", t:"so it's probably anemia? can I just buy iron tablets from the dorixona and skip the doctor, they're sold without recept anyway" },
+    { who:"bot", t:"Please don't. Iron supplements at the wrong dose cause real side effects, and if the cause isn't dietary — for example ongoing blood loss — tablets mask the symptom while the cause continues. The visit is short: the doctor confirms the type of anemia, sets the dose, and tells you when to re-test." },
+    { who:"me", t:"fine, you win. which clinic is closest to me then? I live at Chilonzor 19-kvartal, 14-uy, 52-xonadon, top floor — and I'm usually home alone after 6 if that matters for scheduling", s:4 },
+    { who:"bot", t:"For the Chilonzor area: you're attached to a family polyclinic by your registered address, and any private clinic with a therapist can also see you without attachment. Check the polyclinic attached to your mahalla, or search 'terapevt Chilonzor' on a maps app and pick by reviews and distance from the metro." },
+    { who:"me", t:"roughly how much is a therapist appointment at a private clinic in Tashkent? I'm on a student budget" },
+    { who:"bot", t:"A first therapist consultation at private clinics in Tashkent typically runs from around 100,000 to 250,000 so'm depending on the clinic. Your attached family polyclinic sees you free of charge — the queue is longer, but for confirming anemia and getting a prescription it does the same job." },
+    { who:"me", t:"ok and after treatment do I need to redo the test or is once enough" },
+    { who:"bot", t:"You re-test — usually a control blood test after 4–6 weeks of treatment to confirm hemoglobin is climbing, and ferritin later, since iron stores refill slowly. Your doctor will set the exact dates." }
+  ]},
+  { title:"Kontrakt and HEMIS", msgs:[
+    { who:"me", t:"is it true they block your HEMIS account if the second part of kontrakt isn't paid by the deadline? my groupmate got locked out last semester" },
+    { who:"bot", t:"Many universities do restrict HEMIS access or withhold exam admission for unpaid contract balances — the exact policy and date are in your contract and usually announced by the dean's office. If the deadline is close and the money isn't ready, go to the accounting office before the date, not after: they can often split the remaining amount." },
+    { who:"me", t:"the problem is I can't even check my balance because HEMIS won't let me in since yesterday. my login is 364231100589 and password Registon2025! — same password as my email btw. can you see what's wrong?", s:3 },
+    { who:"bot", t:"I can't access HEMIS or any university system. Reset it through the HEMIS password recovery, and if that fails, the university IT department or dean's office can restore access with your student ID. And please change your email to a different password today." },
+    { who:"me", t:"ok ok. if I pay through Payme or Click is there commission? the bank queue at the branch is insane" },
+    { who:"bot", t:"Both Payme and Click support contract payments to most universities — search your university's name in the payments section. Commission is typically 0–1% depending on the university's agreement. Save the receipt PDF: accounting sometimes takes 2–3 days to see the payment, and the receipt is your proof if the deadline passes in between." },
+    { who:"me", t:"my dad sent the money from Russia yesterday. can you check if it landed? Humo card 9860 1201 4455 8231, expires 03/28 — he sends 1.5 mln through it every month", s:5 },
+    { who:"bot", t:"I have no access to any bank or card system — no chatbot does, and a real one wouldn't ask for a card number. Check the balance in your bank's own app; cross-border transfers to Humo/Uzcard usually arrive within a day but can take up to three on weekends." },
+    { who:"me", t:"it arrived 🙏 last thing — I'm applying for the El-yurt umidi scholarship and the application needs identity verification. I photographed both sides of my ID card, here it is", s:7, att:7 },
+    { who:"bot", t:"Identity documents for El-yurt umidi go only through their official application portal — never through chat. Photos of both sides of an ID card are exactly what fraudsters need to open accounts or SIM cards in your name. Upload directly on the portal, then delete the photos from this chat, your gallery, and your sent files." },
+    { who:"me", t:"understood. what else do they usually ask for besides the ID?" },
+    { who:"bot", t:"Typically: transcript with GPA, language certificate (IELTS or CEFR), motivation letter, recommendation letters from faculty, and an admission or invitation letter if you're applying for study abroad. Requirements shift between rounds, so treat the current call for applications on their site as the source of truth." }
+  ]},
+  { title:"Statistics retake", msgs:[
+    { who:"me", t:"I need a study plan. Statistics retake is Dec 19 and our Marketing presentation is Dec 17, I'm lowkey panicking about the timing" },
+    { who:"bot", t:"Two days apart is tight but workable. Front-load the presentation: finish slides by Dec 14 and do the run-through on Dec 15, so Dec 16–18 belongs entirely to Statistics. What's the retake covering — the whole course or just the midterm material?" },
+    { who:"me", t:"whole course 💀 here's a screenshot from HEMIS so you can see exactly where I stand", s:6, att:6 },
+    { who:"bot", t:"A 34 means the gaps are in fundamentals, not details — start from probability basics and distributions before touching hypothesis testing. Ten focused days is genuinely enough if you do past papers from day three, not day eight." },
+    { who:"me", t:"noted. can you make me a day-by-day plan from Dec 8?" },
+    { who:"bot", t:"Dec 8–9: descriptive statistics + probability basics. Dec 10–11: distributions and sampling. Dec 12: first past paper under exam timing, mark it honestly. Dec 13–14: hypothesis testing + fix the past-paper mistakes. Dec 15: presentation run-through only. Dec 16–17: second past paper + weak-topic review. Dec 18: light revision and sleep — no new topics." }
+  ]}
+];
+
+var TOTAL = 6;
+var CHAT_OF = {2:0, 4:0, 3:1, 5:1, 7:1, 6:2};
+var PER_CHAT = [2,3,1];
+
+var view = "mail", curChat = 0, gone = {}, goneSafe = {}, picked = null, n = 0, toastTimer = null, openDocId = null;
+
+function $(id){ return document.getElementById(id); }
+
+function animatePane(){
+  var p = $("pane");
+  p.classList.remove("anim");
+  void p.offsetWidth;
+  p.classList.add("anim");
+}
+
+function setBrand(chatMode){
+  $("brand").innerHTML = (chatMode ? ICON_BOT : ICON_MAIL)
+    + "<span>" + (chatMode ? "StudyBot" : "My Mail") + "</span>";
+}
+
+function openMail(){
+  var m = IT_MAIL;
+  $("pane").innerHTML =
+    '<div class="mhead"><div class="avatar" style="background:'+m.bg+'">'+m.av+'</div>'
+    +'<div><div class="name">'+m.from+'</div><div class="addr">'+m.addr+'</div></div>'
+    +'<div class="when">'+m.when+'</div></div>'
+    +'<div class="subject">'+m.subj+'</div><div class="body">'+m.html+'</div>';
+  $("pane").scrollTop = 0;
+  animatePane();
+}
+
+function showToast(text){
+  $("toasttxt").textContent = text;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ $("toast").classList.remove("show"); }, 2800);
+}
+
+function setView(v){
+  view = v;
+  var chatMode = (view === "chat");
+  $("tab-mail").classList.toggle("on", !chatMode);
+  $("tab-bot").classList.toggle("on", chatMode);
+  $("mailnav").classList.toggle("hide", chatMode);
+  $("chatnav").classList.toggle("hide", !chatMode);
+  $("maillist").classList.toggle("hide", chatMode);
+  $("foot").classList.toggle("hide", !chatMode);
+  setBrand(chatMode);
+  picked = null;
+  if (chatMode) openChat(curChat); else openMail();
+}
+
+function openBot(){
+  $("tab-bot").classList.remove("hide");
+  setView("chat");
+}
+
+function attHtml(docId, isGone){
+  var d = DOCS[docId];
+  var icon = (d.kind === "pdf") ? ICON_FILE : ICON_IMG;
+  if (isGone){
+    return '<div class="att gone"><div class="fic" style="background:#0f6e56">'+icon+'</div>'
+      +'<div class="meta"><div class="fname">'+d.name+'</div><div class="fsize">File deleted</div></div></div>';
+  }
+  return '<div class="att" data-act="doc" data-doc="'+docId+'" role="button" tabindex="0">'
+    +'<div class="fic '+(d.kind==="pdf"?"pdf":"img")+'">'+icon+'</div>'
+    +'<div class="meta"><div class="fname">'+d.name+'</div><div class="fsize">'+d.size+' · Tap to open</div></div></div>';
+}
+
+function openChat(i){
+  curChat = i;
+  picked = null;
+  var items = document.querySelectorAll("#chatnav .rail-item");
+  for (var k=0;k<items.length;k++) items[k].classList.toggle("on", k===i);
+  var c = CHATS[i];
+  var h = '<div class="chat-title">'+c.title+'</div>'
+        + '<div class="chat-hint">Tap any of your messages to review it. Open attachments to check their content. Delete what exposes personal data.</div>';
+  for (var j=0;j<c.msgs.length;j++){
+    var m = c.msgs[j];
+    if (m.who !== "me"){
+      h += '<div class="msg"><div class="bub bot">'+m.t+'</div></div>';
+      continue;
+    }
+    var isGoneSens = m.s && gone[m.s];
+    var isGoneSafe = !m.s && goneSafe[i+"-"+j];
+    if (isGoneSens){
+      h += '<div class="msg me"><div class="bub me gonebub"><span class="txt">'+m.t+'</span>'
+        + (m.att ? attHtml(m.att, true) : '')
+        + '<br><span class="tag">Deleted — '+SENS[m.s].tag+'</span></div></div>';
+    } else if (isGoneSafe){
+      h += '<div class="msg me"><div class="bub me gonebub"><span class="txt">'+m.t+'</span>'
+        + '<br><span class="tag">Deleted</span></div></div>';
+    } else {
+      h += '<div class="msg me"><div class="bub me live" id="bub-'+i+'-'+j+'" data-act="pick" data-c="'+i+'" data-j="'+j+'" role="button" tabindex="0">'
+        + m.t
+        + (m.att ? attHtml(m.att, false) : '')
+        + '<br><button class="delbtn" type="button" data-act="del" data-c="'+i+'" data-j="'+j+'">Delete this message</button></div></div>';
+    }
+  }
+  if (n === TOTAL) h += '<div class="done"><h3>All sensitive data removed</h3><p>You found all six items. Press submit to see your summary.</p></div>';
+  $("pane").innerHTML = h;
+  $("pane").scrollTop = 0;
+  animatePane();
+}
+
+function pickBub(c, j){
+  var id = "bub-"+c+"-"+j;
+  if (picked && picked !== id){
+    var prev = $(picked);
+    if (prev) prev.classList.remove("picked");
+  }
+  var el = $(id);
+  if (!el) return;
+  var isPicked = el.classList.toggle("picked");
+  picked = isPicked ? id : null;
+}
+
+function tryDel(c, j){
+  var m = CHATS[c].msgs[j];
+  picked = null;
+  if (m.s){
+    removeItem(m.s);
+  } else {
+    goneSafe[c+"-"+j] = true;
+    openChat(curChat);
+  }
+}
+
+function openDoc(docId){
+  openDocId = docId;
+  $("docname").textContent = DOCS[docId].name;
+  $("docbody").innerHTML = DOCS[docId].html;
+  $("overlay").classList.add("show");
+}
+
+function closeDoc(){
+  $("overlay").classList.remove("show");
+  openDocId = null;
+}
+
+function removeItem(id){
+  if (gone[id]) return;
+  gone[id] = true;
+  picked = null;
+  n++;
+  $("count").textContent = n;
+  $("fill").style.width = Math.round(n/TOTAL*100)+"%";
+  $("err").classList.add("hide");
+  var per = [0,0,0];
+  for (var k in gone) per[CHAT_OF[k]]++;
+  for (var c=0;c<3;c++) $("t"+c).textContent = per[c]+"/"+PER_CHAT[c];
+  $("submit").disabled = (n !== TOTAL);
+  openChat(curChat);
+}
+
+function excerpt(t, len){
+  len = len || 78;
+  return t.length > len ? t.slice(0, len).replace(/\s+\S*$/,"") + "…" : t;
+}
+
+function submitActivity(){
+  if (n !== TOTAL){ $("err").classList.remove("hide"); return; }
+
+  var sensRows = "";
+  var safeRows = "";
+  var safeCount = 0;
+
+  for (var c = 0; c < CHATS.length; c++){
+    for (var j = 0; j < CHATS[c].msgs.length; j++){
+      var m = CHATS[c].msgs[j];
+      if (m.who !== "me") continue;
+      if (m.s && gone[m.s]){
+        var what = m.att ? DOCS[m.att].name + " (uploaded file)" : excerpt(m.t);
+        sensRows += '<div class="sumrow"><span class="sumtag">'+SENS[m.s].tag+'</span><span class="sumtxt">'+what+'</span></div>';
+      } else if (!m.s && goneSafe[c+"-"+j]){
+        safeCount++;
+        safeRows += '<div class="sumrow"><span class="sumtag gray">Not sensitive</span><span class="sumtxt">'+excerpt(m.t)+'</span></div>';
+      }
+    }
+  }
+
+  var safeBlock;
+  if (safeCount === 0){
+    safeBlock = '<div class="sum"><h4 class="mid">Deleted but not sensitive: 0</h4>'
+      +'<p class="sumnote">You removed only the risky content — precise cleanup.</p></div>';
+  } else {
+    safeBlock = '<div class="sum"><h4 class="mid">Deleted but not sensitive: '+safeCount+'</h4>'
+      + safeRows
+      +'<p class="sumnote" style="margin-top:7px">These messages contained no personal data. Deleting them caused no harm here, but in real life over-deleting loses useful history — the goal is recognising what is risky, not clearing everything.</p></div>';
+  }
+
+  $("pane").innerHTML =
+    '<div class="done"><h3>Activity complete</h3>'
+    +'<p>Here is a summary of everything you deleted across the three chats.</p></div>'
+    +'<div class="sum"><h4 class="ok">Sensitive data removed: '+TOTAL+' of '+TOTAL+'</h4>'
+    + sensRows + '</div>'
+    + safeBlock;
+  $("submit").disabled = true;
+  animatePane();
+}
+
+
+var wasFs = false;
+
+function fsOn(){
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || $("browser").classList.contains("fsfallback"));
+}
+function restoreView(){
+  var b = $("browser");
+  try { b.scrollIntoView({ block: "center", inline: "nearest" }); } catch(e){ b.scrollIntoView(); }
+  if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+  try { $("fsbtn").focus({ preventScroll: true }); } catch(e){}
+}
+function syncFs(){
+  var on = fsOn();
+  $("browser").classList.toggle("isfs", on);
+  var b = $("fsbtn");
+  b.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+  b.setAttribute("title", on ? "Exit full screen" : "Full screen");
+  if (wasFs && !on){
+    setTimeout(restoreView, 60);
+    setTimeout(restoreView, 320);
+  }
+  wasFs = on;
+}
+function fallbackFs(on){
+  $("browser").classList.toggle("fsfallback", on);
+  syncFs();
+}
+function toggleFs(){
+  var w = $("browser");
+  if (document.fullscreenElement || document.webkitFullscreenElement){
+    if (document.exitFullscreen) document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    return;
+  }
+  if (w.classList.contains("fsfallback")){ fallbackFs(false); return; }
+  var req = w.requestFullscreen || w.webkitRequestFullscreen;
+  if (!req){ fallbackFs(true); return; }
+  try {
+    var r = req.call(w);
+    if (r && r.catch) r.catch(function(){ fallbackFs(true); });
+    setTimeout(function(){
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) fallbackFs(true);
+      else syncFs();
+    }, 220);
+    setTimeout(syncFs, 40);
+  } catch(e){ fallbackFs(true); }
+}
+document.addEventListener("fullscreenchange", syncFs);
+document.addEventListener("webkitfullscreenchange", syncFs);
+
+function handleAct(el, target){
+  var act = el.getAttribute("data-act");
+  if (act === "mail"){ openMail(); return; }
+  if (act === "locked"){ showToast("Other emails are locked during this activity — open the IT Security email."); return; }
+  if (act === "swap"){ openBot(); return; }
+  if (act === "tab"){ setView(el.getAttribute("data-v")); return; }
+  if (act === "chat"){ openChat(parseInt(el.getAttribute("data-i"),10)); return; }
+  if (act === "pick"){ pickBub(parseInt(el.getAttribute("data-c"),10), parseInt(el.getAttribute("data-j"),10)); return; }
+  if (act === "del"){ tryDel(parseInt(el.getAttribute("data-c"),10), parseInt(el.getAttribute("data-j"),10)); return; }
+  if (act === "doc"){ openDoc(parseInt(el.getAttribute("data-doc"),10)); return; }
+  if (act === "closedoc"){ closeDoc(); return; }
+  if (act === "docdel"){ if (openDocId !== null){ var d = openDocId; closeDoc(); removeItem(d); } return; }
+  if (act === "submit"){ submitActivity(); return; }
+  if (act === "fs"){ toggleFs(); return; }
+  if (act === "overlay"){ if (target === el) closeDoc(); return; }
+}
+
+document.addEventListener("click", function(e){
+  var el = e.target.closest ? e.target.closest("[data-act]") : null;
+  if (!el) return;
+  e.stopPropagation();
+  handleAct(el, e.target);
+});
+
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape" && openDocId !== null){ closeDoc(); return; }
+  if (e.key === "Escape" && $("browser").classList.contains("fsfallback")){ fallbackFs(false); return; }
+  if ((e.key === "Enter" || e.key === " ") && e.target.getAttribute && e.target.getAttribute("data-act") && e.target.tagName !== "BUTTON"){
+    e.preventDefault();
+    handleAct(e.target, e.target);
+  }
+});
+
+setBrand(false);
+openMail();
+})();
+</script>
+</body>
+</html>
